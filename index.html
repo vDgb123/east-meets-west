@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>East Meets West — Cờ Vua vs Cờ Tướng 3D (8×8 Hybrid)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230B0F14'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='36' fill='%23F4D58D'>將</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+  <script src="./vendor/peerjs.min.js" defer></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="check-vignette" class="check-vignette"></div>
+
+  <div id="loading-screen" class="loading-screen">
+    <div class="glass-card loading-box">
+      <div class="crest-pair">
+        <span class="crest-west">♔</span>
+        <span class="crest-divider">✦</span>
+        <span class="crest-east">將</span>
+      </div>
+      <h1 class="display-title">EAST MEETS WEST</h1>
+      <p class="subtitle">Cờ Vua vs Cờ Tướng · 8×8 Hybrid 3D</p>
+      <div class="loading-bar"><div id="loading-fill" class="loading-fill"></div></div>
+      <span id="loading-text" class="loading-text">Đang tải mô hình 3D &amp; ánh sáng...</span>
+    </div>
+  </div>
+
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div id="player-card-top" class="glass-pill player-card">
+        <div class="player-crest" id="top-crest">將</div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span id="top-name" class="player-name">AI Chiến Thuật</span>
+            <span id="top-faction" class="faction-tag east">Cờ Tướng</span>
+          </div>
+          <div class="captured-row">
+            <div id="top-captured" class="captured-icons"></div>
+            <span id="top-delta" class="material-delta"></span>
+          </div>
+        </div>
+        <div id="top-clock" class="clock-box">10:00</div>
+      </div>
+
+      <div class="glass-pill match-status-pill">
+        <span id="turn-dot" class="turn-dot"></span>
+        <span id="turn-label">Lượt: Cờ Vua</span>
+        <span id="net-badge" class="net-badge hidden">● P2P <span id="ping-val">--</span>ms</span>
+        <button id="btn-open-lobby" class="icon-btn-sm" title="Mở Sảnh Chính">☰</button>
+      </div>
+    </div>
+
+    <div id="replay-bar" class="glass-pill replay-bar hidden">
+      <span class="replay-tag">XEM LẠI</span>
+      <button id="replay-first" class="dock-btn-sm" title="Nước đầu">|◀</button>
+      <button id="replay-prev" class="dock-btn-sm" title="Lùi 1 nước">◀</button>
+      <span id="replay-step" class="replay-step">0 / 0</span>
+      <button id="replay-next" class="dock-btn-sm" title="Tiến 1 nước">▶</button>
+      <button id="replay-last" class="dock-btn-sm" title="Nước cuối">▶|</button>
+      <button id="replay-exit" class="btn-ghost-sm">Thoát</button>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="player-card-bottom" class="glass-pill player-card active-turn">
+        <div class="player-crest" id="bottom-crest">♔</div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span id="bottom-name" class="player-name">Kỳ Thủ</span>
+            <span id="bottom-faction" class="faction-tag west">Cờ Vua</span>
+          </div>
+          <div class="captured-row">
+            <div id="bottom-captured" class="captured-icons"></div>
+            <span id="bottom-delta" class="material-delta"></span>
+          </div>
+        </div>
+        <div id="bottom-clock" class="clock-box">10:00</div>
+      </div>
+
+      <div class="glass-pill action-dock">
+        <button id="btn-camera" class="dock-btn" title="Đổi góc Camera (C)">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span><span id="camera-label" class="dock-lbl">3D</span>
+        </button>
+        <button id="btn-flip" class="dock-btn" title="Xoay bàn cờ (F)">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg></span><span class="dock-lbl">Xoay</span>
+        </button>
+        <button id="btn-hints" class="dock-btn active" title="Bật/Tắt Preview gợi ý (H)">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg></span><span class="dock-lbl">Gợi ý</span>
+        </button>
+        <button id="btn-danger" class="dock-btn" title="Cảnh báo ô nguy hiểm (D)">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4m0 4h.01"/></svg></span><span class="dock-lbl">Nguy hiểm</span>
+        </button>
+        <button id="btn-audio" class="dock-btn" title="Âm thanh &amp; Nhạc nền">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></span><span class="dock-lbl">Âm</span>
+        </button>
+        <button id="btn-history" class="dock-btn" title="Lịch sử nước đi">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="dock-lbl">Lịch sử</span>
+        </button>
+        <button id="btn-chat" class="dock-btn hidden" title="Chat &amp; Emoji">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="dock-lbl">Chat</span>
+          <span id="chat-unread" class="unread-dot hidden">0</span>
+        </button>
+        <button id="btn-settings" class="dock-btn" title="Cài đặt đồ họa &amp; luật">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="dock-lbl">Cài đặt</span>
+        </button>
+        <div class="dock-sep"></div>
+        <button id="btn-undo" class="dock-btn" title="Xin đi lại">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></span><span class="dock-lbl">Đi lại</span>
+        </button>
+        <button id="btn-draw" class="dock-btn" title="Cầu hòa">
+          <span class="dock-ico">½</span><span class="dock-lbl">Hòa</span>
+        </button>
+        <button id="btn-resign" class="dock-btn danger" title="Đầu hàng">
+          <span class="dock-ico"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span><span class="dock-lbl">Hàng</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="popover-audio" class="glass-card popover hidden">
+    <div class="popover-header">
+      <span>Âm Thanh &amp; Nhạc Nền</span>
+      <button class="close-x" data-close="popover-audio">✕</button>
+    </div>
+    <div class="control-row">
+      <label>Tắt toàn bộ tiếng</label>
+      <input type="checkbox" id="opt-mute" class="glass-switch" />
+    </div>
+    <div class="control-row">
+      <label>Nhạc nền giao thoa</label>
+      <input type="checkbox" id="opt-bgm" class="glass-switch" checked />
+    </div>
+    <div class="slider-row">
+      <label>Tổng <span id="lbl-master">80%</span></label>
+      <input type="range" id="rng-master" min="0" max="100" value="80" />
+    </div>
+    <div class="slider-row">
+      <label>Hiệu ứng SFX <span id="lbl-sfx">85%</span></label>
+      <input type="range" id="rng-sfx" min="0" max="100" value="85" />
+    </div>
+    <div class="slider-row">
+      <label>Nhạc nền BGM <span id="lbl-bgm">35%</span></label>
+      <input type="range" id="rng-bgm" min="0" max="100" value="35" />
+    </div>
+  </div>
+
+  <div id="popover-settings" class="glass-card popover hidden">
+    <div class="popover-header">
+      <span>Đồ Họa &amp; Tùy Chỉnh</span>
+      <button class="close-x" data-close="popover-settings">✕</button>
+    </div>
+    <div class="control-row">
+      <label>Chất lượng 3D</label>
+      <div class="seg-group" id="quality-seg">
+        <button data-q="low">Thấp</button>
+        <button data-q="medium">Vừa</button>
+        <button data-q="high" class="active">Cao</button>
+      </div>
+    </div>
+    <div class="control-row">
+      <label>Camera mặc định</label>
+      <select id="opt-default-cam" class="glass-select-sm">
+        <option value="tactical">3D Tactical (45°)</option>
+        <option value="topdown">Top-Down 2D (90°)</option>
+        <option value="cinematic">Cinematic Dynamic</option>
+      </select>
+    </div>
+    <div class="control-row">
+      <label>Tự xoay góc nhìn (2P)</label>
+      <input type="checkbox" id="opt-auto-flip" class="glass-switch" checked />
+    </div>
+  </div>
+
+  <aside id="drawer-history" class="glass-card side-drawer hidden">
+    <div class="popover-header">
+      <span>Biên Bản Ván Đấu</span>
+      <button class="close-x" data-close="drawer-history">✕</button>
+    </div>
+    <div id="history-list" class="history-list"></div>
+  </aside>
+
+  <aside id="drawer-chat" class="glass-card side-drawer hidden">
+    <div class="popover-header">
+      <span>Trò Chuyện Trực Tuyến</span>
+      <button class="close-x" data-close="drawer-chat">✕</button>
+    </div>
+    <div id="chat-messages" class="chat-messages"></div>
+    <div class="emoji-strip">
+      <button class="emoji-btn" data-emoji="👏">👏</button>
+      <button class="emoji-btn" data-emoji="🔥">🔥</button>
+      <button class="emoji-btn" data-emoji="🤔">🤔</button>
+      <button class="emoji-btn" data-emoji="⚔️">⚔️</button>
+      <button class="emoji-btn" data-emoji="🤝">🤝</button>
+      <button class="emoji-btn" data-emoji="😅">😅</button>
+    </div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" type="text" maxlength="120" placeholder="Nhắn nhanh..." autocomplete="off" />
+      <button type="submit" class="btn-gold-sm">Gửi</button>
+    </form>
+  </aside>
+
+  <div id="lobby-overlay" class="modal-backdrop">
+    <div class="glass-card lobby-panel">
+      <div class="lobby-header">
+        <div class="crest-pair sm">
+          <span class="crest-west">♔</span>
+          <span class="crest-divider">✦</span>
+          <span class="crest-east">將</span>
+        </div>
+        <div>
+          <h1 class="display-title sm">EAST MEETS WEST</h1>
+          <p class="subtitle sm">Cờ Vua vs Cờ Tướng · Chiến Thuật 8×8 Hybrid 3D</p>
+        </div>
+        <button id="btn-resume-match" class="btn-ghost-sm hidden">Quay lại ván</button>
+      </div>
+
+      <div class="mode-tabs" id="lobby-tabs">
+        <button class="tab-btn active" data-tab="ai"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 2v6M9 14h.01M15 14h.01"/></svg> Đấu AI Bot</button>
+        <button class="tab-btn" data-tab="local"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg> 2 Người Cùng Máy</button>
+        <button class="tab-btn" data-tab="online"><svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Online 1v1</button>
+      </div>
+
+      <div class="lobby-body">
+        <div class="field-row">
+          <label>Tên kỳ thủ</label>
+          <input id="input-player-name" type="text" maxlength="20" class="glass-input" placeholder="Nhập tên của bạn..." />
+        </div>
+
+        <div id="tab-ai" class="tab-pane active">
+          <div class="grid-2">
+            <div class="field-col">
+              <label>Đội hình thi đấu</label>
+              <select id="ai-matchup" class="glass-select">
+                <option value="chess_vs_xiangqi">Cờ Vua vs Cờ Tướng (Chuẩn)</option>
+                <option value="xiangqi_vs_chess">Cờ Tướng vs Cờ Vua (Đảo vị trí)</option>
+                <option value="chess_vs_chess">Cờ Vua vs Cờ Vua</option>
+                <option value="xiangqi_vs_xiangqi">Cờ Tướng vs Cờ Tướng</option>
+              </select>
+            </div>
+            <div class="field-col">
+              <label>Bạn cầm phe</label>
+              <select id="ai-side" class="glass-select">
+                <option value="0">Bên Dưới (Đi trước)</option>
+                <option value="1">Bên Trên (Đi sau)</option>
+              </select>
+            </div>
+            <div class="field-col">
+              <label>Cấp độ AI (Web Worker)</label>
+              <select id="ai-difficulty" class="glass-select">
+                <option value="easy">Dễ — Tập luyện</option>
+                <option value="medium" selected>Trung Bình — Chiến thuật</option>
+                <option value="hard">Khó — Đại kiện tướng</option>
+              </select>
+            </div>
+            <div class="field-col">
+              <label>Thời gian mỗi bên</label>
+              <select id="ai-time" class="glass-select">
+                <option value="180">3 phút (Chớp)</option>
+                <option value="300">5 phút</option>
+                <option value="600" selected>10 phút (Chuẩn)</option>
+                <option value="900">15 phút</option>
+                <option value="0">Không giới hạn</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <label>Luật Bí Nước (No Legal Moves)</label>
+            <select id="ai-stalemate" class="glass-select">
+              <option value="xiangqi_loss" selected>Thua cuộc (Mặc định Cờ Tướng / Kịch tính)</option>
+              <option value="chess_draw">Hòa cờ (Stalemate cho phe Cờ Vua)</option>
+            </select>
+          </div>
+          <button id="btn-start-ai" class="btn-primary-gold full">Bắt Đầu Đấu Với AI</button>
+        </div>
+
+        <div id="tab-local" class="tab-pane">
+          <div class="grid-2">
+            <div class="field-col">
+              <label>Đội hình thi đấu</label>
+              <select id="local-matchup" class="glass-select">
+                <option value="chess_vs_xiangqi">Cờ Vua vs Cờ Tướng (Chuẩn)</option>
+                <option value="xiangqi_vs_chess">Cờ Tướng vs Cờ Vua (Đảo vị trí)</option>
+                <option value="chess_vs_chess">Cờ Vua vs Cờ Vua</option>
+                <option value="xiangqi_vs_xiangqi">Cờ Tướng vs Cờ Tướng</option>
+              </select>
+            </div>
+            <div class="field-col">
+              <label>Thời gian mỗi bên</label>
+              <select id="local-time" class="glass-select">
+                <option value="180">3 phút</option>
+                <option value="300">5 phút</option>
+                <option value="600" selected>10 phút</option>
+                <option value="900">15 phút</option>
+                <option value="0">Không giới hạn</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <label>Luật Bí Nước</label>
+            <select id="local-stalemate" class="glass-select">
+              <option value="xiangqi_loss" selected>Thua cuộc (Chuẩn Cờ Tướng)</option>
+              <option value="chess_draw">Hòa cờ (Stalemate cho phe Cờ Vua)</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label>Tự động xoay Camera sau mỗi lượt</label>
+            <input type="checkbox" id="local-autoflip" class="glass-switch" checked />
+          </div>
+          <button id="btn-start-local" class="btn-primary-gold full">Bắt Đầu 2 Người Cùng Máy</button>
+        </div>
+
+        <div id="tab-online" class="tab-pane">
+          <div class="online-actions">
+            <button id="btn-create-room" class="btn-primary-gold">＋ Tạo Phòng Mới</button>
+            <button id="btn-quick-match" class="btn-jade">▸ Ghép Trận Nhanh</button>
+          </div>
+          <div class="join-bar">
+            <input id="input-room-code" type="text" maxlength="8" class="glass-input code-input" placeholder="Nhập mã phòng (VD: K7M4XP)" />
+            <button id="btn-join-room" class="btn-azure">Vào Phòng</button>
+          </div>
+          <div class="public-rooms-box">
+            <div class="public-rooms-head">
+              <span>Phòng công khai đang chờ</span>
+              <button id="btn-refresh-rooms" class="btn-ghost-sm">↻ Làm mới</button>
+            </div>
+            <div id="public-rooms-list" class="public-rooms-list">
+              <div class="empty-hint">Chưa có phòng công khai nào. Tạo phòng hoặc bấm Ghép Nhanh!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rules-summary-strip">
+        <span><strong>Pháo (炮)</strong> nhảy 1 ngòi ăn quân</span>
+        <span><strong>Mã (馬)</strong> cản chân · <strong>Tượng (象)</strong> cản mắt &amp; không qua sông</span>
+        <span><strong>Lộ Mặt Tướng</strong> cấm đối mặt trực tiếp</span>
+        <span><strong>Cờ Vua</strong> đủ Nhập thành, En Passant, Phong cấp</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="staging-overlay" class="modal-backdrop hidden">
+    <div class="glass-card staging-panel">
+      <div class="popover-header">
+        <div>
+          <h2 class="modal-title">Phòng Chờ Trực Tuyến</h2>
+          <span id="staging-status" class="staging-status">Đang chờ đối thủ...</span>
+        </div>
+        <button id="btn-leave-room" class="btn-crimson-sm">Rời phòng</button>
+      </div>
+
+      <div class="invite-strip">
+        <div class="code-badge">
+          <span class="lbl">MÃ PHÒNG</span>
+          <strong id="staging-code">------</strong>
+        </div>
+        <button id="btn-copy-link" class="btn-gold-sm">Copy Link Mời</button>
+      </div>
+
+      <div class="players-grid">
+        <div class="slot-card" id="slot-host">
+          <div class="slot-role">CHỦ PHÒNG</div>
+          <div id="slot-host-name" class="slot-name">---</div>
+          <span id="slot-host-state" class="badge-jade">Sẵn sàng</span>
+        </div>
+        <div class="slot-card" id="slot-guest">
+          <div class="slot-role">KHÁCH</div>
+          <div id="slot-guest-name" class="slot-name">Đang chờ...</div>
+          <span id="slot-guest-state" class="badge-muted">Trống</span>
+        </div>
+      </div>
+
+      <div id="staging-config" class="grid-2">
+        <div class="field-col">
+          <label>Đội hình</label>
+          <select id="stg-matchup" class="glass-select">
+            <option value="chess_vs_xiangqi">Cờ Vua vs Cờ Tướng</option>
+            <option value="xiangqi_vs_chess">Cờ Tướng vs Cờ Vua</option>
+            <option value="chess_vs_chess">Cờ Vua vs Cờ Vua</option>
+            <option value="xiangqi_vs_xiangqi">Cờ Tướng vs Cờ Tướng</option>
+          </select>
+        </div>
+        <div class="field-col">
+          <label>Phe của Chủ phòng</label>
+          <select id="stg-host-side" class="glass-select">
+            <option value="0">Bên Dưới (Đi trước)</option>
+            <option value="1">Bên Trên (Đi sau)</option>
+            <option value="random">Ngẫu nhiên</option>
+          </select>
+        </div>
+        <div class="field-col">
+          <label>Thời gian</label>
+          <select id="stg-time" class="glass-select">
+            <option value="180">3 phút</option>
+            <option value="300">5 phút</option>
+            <option value="600" selected>10 phút</option>
+            <option value="900">15 phút</option>
+            <option value="0">Không giới hạn</option>
+          </select>
+        </div>
+        <div class="field-col">
+          <label>Luật Bí Nước</label>
+          <select id="stg-stalemate" class="glass-select">
+            <option value="xiangqi_loss">Thua cuộc (Cờ Tướng)</option>
+            <option value="chess_draw">Hòa (Stalemate Cờ Vua)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <label>Bật Preview gợi ý nước đi</label>
+        <input type="checkbox" id="stg-hints" class="glass-switch" checked />
+      </div>
+
+      <div class="staging-footer">
+        <button id="btn-toggle-ready" class="btn-jade hidden">✓ Sẵn Sàng</button>
+        <button id="btn-start-online" class="btn-primary-gold" disabled>Bắt Đầu Trận Đấu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="promo-overlay" class="modal-backdrop hidden">
+    <div class="glass-card promo-panel">
+      <h3 class="modal-title">Phong Cấp Tốt</h3>
+      <p class="subtitle sm">Chọn quân cờ nâng cấp</p>
+      <div class="promo-choices">
+        <button class="promo-btn" data-promo="Q"><span class="p-sym">♕</span><span>Hậu</span></button>
+        <button class="promo-btn" data-promo="R"><span class="p-sym">♖</span><span>Xe</span></button>
+        <button class="promo-btn" data-promo="B"><span class="p-sym">♗</span><span>Tượng</span></button>
+        <button class="promo-btn" data-promo="N"><span class="p-sym">♘</span><span>Mã</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="gameover-overlay" class="modal-backdrop hidden">
+    <div class="glass-card gameover-panel">
+      <div id="go-crest" class="go-crest">♔</div>
+      <h2 id="go-title" class="display-title sm">CHIẾN THẮNG!</h2>
+      <p id="go-reason" class="subtitle">Chiếu hết (Checkmate)</p>
+      <div id="go-stats" class="go-stats"></div>
+      <div class="go-actions">
+        <button id="btn-go-rematch" class="btn-primary-gold">↻ Tái Đấu</button>
+        <button id="btn-go-swap" class="btn-azure">⇄ Đổi Phe &amp; Tái Đấu</button>
+        <button id="btn-go-replay" class="btn-jade">▶ Xem Lại Ván Đấu</button>
+        <button id="btn-go-lobby" class="btn-ghost">Về Sảnh Chính</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="incoming-request" class="glass-card request-banner hidden">
+    <span id="request-text">Đối thủ gửi lời mời...</span>
+    <div class="request-actions">
+      <button id="btn-req-accept" class="btn-jade-sm">Chấp nhận</button>
+      <button id="btn-req-decline" class="btn-crimson-sm">Từ chối</button>
+    </div>
+  </div>
+
+  <div id="check-banner" class="check-banner hidden">
+    <div id="check-banner-han" class="check-han">將 軍</div>
+    <div id="check-banner-vi" class="check-vi">CHIẾU!</div>
+  </div>
+
+  <div id="board-tooltip" class="board-tooltip hidden"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
